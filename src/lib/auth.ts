@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -25,57 +26,56 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+function unwrapOne<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+interface RawAccountRow extends Profile {
+  retailer_profiles: RetailerProfile | RetailerProfile[] | null;
+  distributor_profiles: DistributorProfile | DistributorProfile[] | null;
+}
+
 /**
- * Fetches the verified Supabase user (via auth.getUser()) and their profile records.
- * Returns null if unauthenticated or if Supabase env vars are not configured yet.
+ * Fetches the verified Supabase user (via auth.getUser()) and their profile records
+ * in a single joined query. Wrapped in React cache() so layout.tsx and page.tsx share
+ * the exact same result within a SINGLE request (zero stale data across requests or users).
  */
-export async function getCurrentAccount(): Promise<AuthenticatedAccount | null> {
-  if (!isSupabaseConfigured()) return null;
+export const getCurrentAccount = cache(
+  async (): Promise<AuthenticatedAccount | null> => {
+    if (!isSupabaseConfigured()) return null;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-  if (authError || !user) return null;
+    if (authError || !user) return null;
 
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .single<Profile>();
+    const { data, error: profileError } = await supabase
+      .from("profiles")
+      .select("*, retailer_profiles(*), distributor_profiles(*)")
+      .eq("id", user.id)
+      .single();
 
-  if (profileError || !profile) return null;
+    if (profileError || !data) return null;
 
-  if (profile.role === "RETAILER") {
-    const { data: retailerProfile } = await supabase
-      .from("retailer_profiles")
-      .select("*")
-      .eq("user_id", user.id)
-      .single<RetailerProfile>();
+    const row = data as unknown as RawAccountRow;
+    const { retailer_profiles, distributor_profiles, ...profile } = row;
 
     return {
       userId: user.id,
       profile,
-      retailerProfile: retailerProfile ?? null,
-      distributorProfile: null,
+      retailerProfile:
+        profile.role === "RETAILER" ? unwrapOne(retailer_profiles) : null,
+      distributorProfile:
+        profile.role === "DISTRIBUTOR"
+          ? unwrapOne(distributor_profiles)
+          : null,
     };
   }
-
-  const { data: distributorProfile } = await supabase
-    .from("distributor_profiles")
-    .select("*")
-    .eq("user_id", user.id)
-    .single<DistributorProfile>();
-
-  return {
-    userId: user.id,
-    profile,
-    retailerProfile: null,
-    distributorProfile: distributorProfile ?? null,
-  };
-}
+);
 
 /**
  * Server-side route guard. Redirects unauthenticated users to /login and
