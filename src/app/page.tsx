@@ -13,6 +13,7 @@ import {
   getHomePathForRole,
   isSupabaseConfigured,
 } from "@/lib/auth";
+import { SupportContact } from "@/components/support-contact";
 
 export default async function HomePage() {
   const account = await getCurrentAccount();
@@ -131,6 +132,10 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <footer className="w-full max-w-5xl mx-auto px-5 py-6 border-t border-slate-200/70">
+        <SupportContact compact />
+      </footer>
     </main>
   );
 }

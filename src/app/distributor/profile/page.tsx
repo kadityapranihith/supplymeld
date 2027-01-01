@@ -2,6 +2,7 @@ import { LogOut } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { logoutAction } from "@/lib/actions/auth";
 import { DistributorProfileForm } from "@/components/distributor-profile-form";
+import { SupportContact } from "@/components/support-contact";
 
 export default async function DistributorProfilePage() {
   const account = await requireRole("DISTRIBUTOR");
@@ -31,6 +32,8 @@ export default async function DistributorProfilePage() {
           }
         />
       </section>
+
+      <SupportContact />
 
       <section className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between gap-4">
         <div>

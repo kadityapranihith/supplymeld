@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { SupportContact } from "@/components/support-contact";
 
 export default function GlobalError({
   reset,
@@ -28,6 +29,10 @@ export default function GlobalError({
           <RotateCcw className="h-4 w-4" />
           Try Again
         </button>
+
+        <div className="mt-6 pt-5 border-t border-slate-100">
+          <SupportContact compact />
+        </div>
       </div>
     </main>
   );
