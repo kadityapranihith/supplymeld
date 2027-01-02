@@ -12,14 +12,17 @@ export default async function DistributorOrderPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireRole("RETAILER");
   const { id } = await params;
 
   if (!z.string().uuid().safeParse(id).success) {
+    await requireRole("RETAILER");
     notFound();
   }
 
-  const distributor = await getDistributorById(id);
+  const [, distributor] = await Promise.all([
+    requireRole("RETAILER"),
+    getDistributorById(id),
+  ]);
   if (!distributor) {
     notFound();
   }

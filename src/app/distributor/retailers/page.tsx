@@ -3,8 +3,10 @@ import { getRetailers } from "@/lib/queries/distributor";
 import { RetailerList } from "@/components/retailer-list";
 
 export default async function DistributorRetailersPage() {
-  await requireRole("DISTRIBUTOR");
-  const retailers = await getRetailers();
+  const [, retailers] = await Promise.all([
+    requireRole("DISTRIBUTOR"),
+    getRetailers(),
+  ]);
 
   return (
     <div className="space-y-4">

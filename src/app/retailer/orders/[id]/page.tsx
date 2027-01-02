@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -9,7 +9,7 @@ import {
   Phone,
 } from "lucide-react";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { getVerifiedUserId, requireRole } from "@/lib/auth";
 import { getRetailerOrderById } from "@/lib/queries/retailer";
 import {
   formatCurrency,
@@ -27,15 +27,22 @@ export default async function RetailerOrderDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ placed?: string }>;
 }) {
-  const account = await requireRole("RETAILER");
-  const { id } = await params;
-  const { placed } = await searchParams;
+  const userId = await getVerifiedUserId();
+  if (!userId) {
+    redirect("/login");
+  }
+
+  const [{ id }, { placed }] = await Promise.all([params, searchParams]);
 
   if (!z.string().uuid().safeParse(id).success) {
+    await requireRole("RETAILER");
     notFound();
   }
 
-  const order = await getRetailerOrderById(id, account.userId);
+  const [, order] = await Promise.all([
+    requireRole("RETAILER"),
+    getRetailerOrderById(id, userId),
+  ]);
   if (!order) {
     notFound();
   }

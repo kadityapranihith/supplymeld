@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Mail, MapPin, Phone } from "lucide-react";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { getVerifiedUserId, requireRole } from "@/lib/auth";
 import { getDistributorOrderById } from "@/lib/queries/distributor";
 import {
   formatCurrency,
@@ -22,14 +22,22 @@ export default async function DistributorOrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const account = await requireRole("DISTRIBUTOR");
+  const userId = await getVerifiedUserId();
+  if (!userId) {
+    redirect("/login");
+  }
+
   const { id } = await params;
 
   if (!z.string().uuid().safeParse(id).success) {
+    await requireRole("DISTRIBUTOR");
     notFound();
   }
 
-  const order = await getDistributorOrderById(id, account.userId);
+  const [, order] = await Promise.all([
+    requireRole("DISTRIBUTOR"),
+    getDistributorOrderById(id, userId),
+  ]);
   if (!order) {
     notFound();
   }

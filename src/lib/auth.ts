@@ -37,26 +37,35 @@ interface RawAccountRow extends Profile {
 }
 
 /**
- * Fetches the verified Supabase user (via auth.getUser()) and their profile records
- * in a single joined query. Wrapped in React cache() so layout.tsx and page.tsx share
- * the exact same result within a SINGLE request (zero stale data across requests or users).
+ * Verifies the user's ES256 JWT locally using cached JWKS via getClaims()
+ * (no Auth HTTP round-trip on warm workers). Wrapped in React cache() so it runs
+ * at most once per request.
+ */
+export const getVerifiedUserId = cache(async (): Promise<string | null> => {
+  if (!isSupabaseConfigured()) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+
+  if (error || !data?.claims?.sub) return null;
+  return data.claims.sub;
+});
+
+/**
+ * Fetches the verified user's profile and role-specific profile in ONE joined query.
+ * Wrapped in React cache() so layout.tsx and page.tsx share the same result within
+ * a SINGLE request (zero stale data across requests or users).
  */
 export const getCurrentAccount = cache(
   async (): Promise<AuthenticatedAccount | null> => {
-    if (!isSupabaseConfigured()) return null;
+    const userId = await getVerifiedUserId();
+    if (!userId) return null;
 
     const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) return null;
-
     const { data, error: profileError } = await supabase
       .from("profiles")
       .select("*, retailer_profiles(*), distributor_profiles(*)")
-      .eq("id", user.id)
+      .eq("id", userId)
       .single();
 
     if (profileError || !data) return null;
@@ -65,7 +74,7 @@ export const getCurrentAccount = cache(
     const { retailer_profiles, distributor_profiles, ...profile } = row;
 
     return {
-      userId: user.id,
+      userId,
       profile,
       retailerProfile:
         profile.role === "RETAILER" ? unwrapOne(retailer_profiles) : null,

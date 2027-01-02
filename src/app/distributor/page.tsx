@@ -1,11 +1,19 @@
-import { requireRole } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getVerifiedUserId, requireRole } from "@/lib/auth";
 import { getDistributorOrders } from "@/lib/queries/distributor";
 import { DistributorDashboard } from "@/components/distributor-dashboard";
 import type { OrderCardItem } from "@/components/order-filter-list";
 
 export default async function DistributorHomePage() {
-  const account = await requireRole("DISTRIBUTOR");
-  const orders = await getDistributorOrders(account.userId);
+  const userId = await getVerifiedUserId();
+  if (!userId) {
+    redirect("/login");
+  }
+
+  const [, orders] = await Promise.all([
+    requireRole("DISTRIBUTOR"),
+    getDistributorOrders(userId),
+  ]);
 
   const items: OrderCardItem[] = orders.map((order) => ({
     id: order.id,

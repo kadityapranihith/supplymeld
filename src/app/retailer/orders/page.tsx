@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { getVerifiedUserId, requireRole } from "@/lib/auth";
 import { getRetailerOrders } from "@/lib/queries/retailer";
 import {
   OrderFilterList,
@@ -8,8 +9,15 @@ import {
 } from "@/components/order-filter-list";
 
 export default async function RetailerOrdersPage() {
-  const account = await requireRole("RETAILER");
-  const orders = await getRetailerOrders(account.userId);
+  const userId = await getVerifiedUserId();
+  if (!userId) {
+    redirect("/login");
+  }
+
+  const [, orders] = await Promise.all([
+    requireRole("RETAILER"),
+    getRetailerOrders(userId),
+  ]);
 
   const items: OrderCardItem[] = orders.map((order) => ({
     id: order.id,

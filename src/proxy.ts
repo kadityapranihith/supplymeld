@@ -31,10 +31,10 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Always call getUser() to verify and refresh the session cookie.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Verify the ES256 JWT locally via cached JWKS (no Auth network round-trip on warm workers),
+  // while still refreshing expired tokens automatically.
+  const { data } = await supabase.auth.getClaims();
+  const isAuthenticated = Boolean(data?.claims?.sub);
 
   const { pathname } = request.nextUrl;
 
@@ -42,7 +42,7 @@ export async function proxy(request: NextRequest) {
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 
-  if (isProtected && !user) {
+  if (isProtected && !isAuthenticated) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     return NextResponse.redirect(redirectUrl);
